@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 import { format, isToday, differenceInHours } from 'date-fns'
 import { sanitizeString, sanitizeNumber } from '@shared/utils/sanitize'
 import { checkRateLimit } from '@shared/utils/rateLimit'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import {
     DndContext, DragEndEvent, DragStartEvent, DragOverlay,
     useSensor, useSensors, PointerSensor, useDroppable, DragOverEvent,
@@ -23,6 +24,12 @@ const COLUMNS: { id: ColumnId; title: string; emoji: string; color: string }[] =
     { id: 'todo', title: 'To Do', emoji: '📋', color: '#6366F1' },
     { id: 'in_progress', title: 'In Progress', emoji: '⚡', color: '#F59E0B' },
     { id: 'done', title: 'Done', emoji: '✅', color: '#22C55E' },
+]
+
+const STATUS_STEPS: { id: ColumnId; short: string }[] = [
+    { id: 'todo', short: 'To Do' },
+    { id: 'in_progress', short: 'Doing' },
+    { id: 'done', short: 'Done' },
 ]
 
 const COMPLEXITY_COLORS = {
@@ -55,10 +62,12 @@ function DroppableColumn({ id, children }: { id: string; children: React.ReactNo
     )
 }
 
-function DraggableCard({ assignment, subjects, onDelete, onEdit }: {
+function DraggableCard({ assignment, subjects, onDelete, onEdit, onMove }: {
     assignment: AssignmentWithSubject; subjects: Subject[];
     onDelete: (id: string) => void; onEdit: (a: AssignmentWithSubject) => void;
+    onMove: (id: string, status: ColumnId) => void;
 }) {
+    const isMobile = useIsMobile()
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: assignment.id,
         data: { status: assignment.status },
@@ -88,9 +97,11 @@ function DraggableCard({ assignment, subjects, onDelete, onEdit }: {
         <div ref={setNodeRef} style={style} {...attributes}>
             <div className="kanban-card" style={{ borderLeft: `3px solid ${subjectColor}` }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                    <div {...listeners} style={{ cursor: 'grab', marginTop: 2, color: 'var(--color-text-muted)' }}>
-                        <GripVertical size={14} />
-                    </div>
+                    {!isMobile && (
+                        <div {...listeners} style={{ cursor: 'grab', marginTop: 2, color: 'var(--color-text-muted)' }}>
+                            <GripVertical size={14} />
+                        </div>
+                    )}
                     <div style={{ flex: 1, minWidth: 0 }}>
                         {/* Tags row */}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -157,6 +168,22 @@ function DraggableCard({ assignment, subjects, onDelete, onEdit }: {
                                 </button>
                             </div>
                         </div>
+
+                        {/* Touch devices can't drag between stacked columns, so status
+                            moves need an explicit control. */}
+                        {isMobile && (
+                            <div className="status-switcher">
+                                {STATUS_STEPS.map(({ id, short }) => (
+                                    <button
+                                        key={id}
+                                        className={`status-step${assignment.status === id ? ' status-step-active' : ''}`}
+                                        onClick={(e) => { e.stopPropagation(); onMove(assignment.id, id) }}
+                                    >
+                                        {short}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -246,7 +273,7 @@ export default function Assignments() {
                 // Add new
                 const data = {
                     title: sanitizeString(formTitle, 300),
-                    description: sanitizeString(formDescription, 2000) || undefined,
+                    description: sanitizeString(formDescription, 2000),
                     subjectId: sanitizeString(formSubjectId, 100),
                     dueDate: Timestamp.fromDate(dueDate),
                     complexity: formComplexity,
@@ -312,6 +339,29 @@ export default function Assignments() {
         }
     }
 
+    const moveAssignment = async (id: string, targetColumn: ColumnId) => {
+        if (!user) return
+        const current = assignments.find(a => a.id === id)
+        if (!current || current.status === targetColumn) return
+
+        // Optimistically update UI
+        setAssignments(prev =>
+            prev.map(a => a.id === id ? { ...a, status: targetColumn } : a)
+        )
+        try {
+            await updateDoc(doc(db, 'users', user.uid, 'assignments', id), {
+                status: targetColumn,
+            })
+            toast.success(`Moved to ${COLUMNS.find(c => c.id === targetColumn)?.title}`)
+        } catch {
+            // Revert on failure
+            setAssignments(prev =>
+                prev.map(a => a.id === id ? { ...a, status: current.status } : a)
+            )
+            toast.error('Failed to move')
+        }
+    }
+
     const handleDragEnd = async (event: DragEndEvent) => {
         setActiveId(null)
         setOverColumnId(null)
@@ -332,24 +382,7 @@ export default function Assignments() {
             if (overAssignment) targetColumn = overAssignment.status
         }
 
-        if (targetColumn && targetColumn !== activeAssignment.status) {
-            // Optimistically update UI
-            setAssignments(prev =>
-                prev.map(a => a.id === activeAssignment.id ? { ...a, status: targetColumn! } : a)
-            )
-            try {
-                await updateDoc(doc(db, 'users', user.uid, 'assignments', activeAssignment.id), {
-                    status: targetColumn,
-                })
-                toast.success(`Moved to ${COLUMNS.find(c => c.id === targetColumn)?.title}`)
-            } catch {
-                // Revert on failure
-                setAssignments(prev =>
-                    prev.map(a => a.id === activeAssignment.id ? { ...a, status: activeAssignment.status } : a)
-                )
-                toast.error('Failed to move')
-            }
-        }
+        if (targetColumn) await moveAssignment(activeAssignment.id, targetColumn)
     }
 
     const resetForm = () => {
@@ -454,6 +487,7 @@ export default function Assignments() {
                                                 subjects={subjects}
                                                 onDelete={handleDeleteAssignment}
                                                 onEdit={handleEditAssignment}
+                                                onMove={moveAssignment}
                                             />
                                         ))
                                     )}

@@ -176,7 +176,7 @@ export default function Settings() {
                 </div>
 
                 {/* Inline details */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div className="rg-2" style={{ display: 'grid', gap: 16 }}>
                     <div>
                         <span className="text-label" style={{ color: 'var(--color-text-muted)', display: 'block', marginBottom: 4 }}>
                             Grading System

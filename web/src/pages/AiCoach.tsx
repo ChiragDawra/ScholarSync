@@ -11,7 +11,7 @@ import type { Exam, Assignment, Session, Goal, Streak, Subject } from '@shared/t
 import {
     generateWeeklyPlan, analyzeFocusAreas, generateExamStrategy,
     analyzeAssignmentPriorities, generateMotivation,
-    type EngineContext, type CoachResponse, type StudyBlock, type Insight,
+    type EngineContext, type CoachResponse, type StudyPlanBlock, type Insight,
 } from '@shared/utils/studyEngine'
 import { askClaude } from '@shared/utils/claudeChat'
 import toast from 'react-hot-toast'
@@ -20,7 +20,7 @@ interface ChatMsg {
     id: string
     role: 'user' | 'assistant'
     content: string
-    blocks?: StudyBlock[]
+    blocks?: StudyPlanBlock[]
     insights?: Insight[]
     timestamp: number
 }
@@ -149,7 +149,7 @@ export default function AiCoach() {
         setTyping(true)
 
         let assistantContent = ''
-        let blocks: StudyBlock[] | undefined
+        let blocks: StudyPlanBlock[] | undefined
         let insights: Insight[] | undefined
 
         if (PRESET_KEYS.has(queryKey)) {
@@ -200,8 +200,8 @@ export default function AiCoach() {
         if (user) {
             try {
                 const ref = collection(db, 'users', user.uid, 'chat')
-                await addDoc(ref, { role: 'user', content: userText, timestamp: Timestamp.now() })
-                await addDoc(ref, { role: 'assistant', content: assistantContent, timestamp: Timestamp.now() })
+                await addDoc(ref, { role: 'user', content: userText.slice(0, 20000), timestamp: Timestamp.now() })
+                await addDoc(ref, { role: 'assistant', content: assistantContent.slice(0, 20000), timestamp: Timestamp.now() })
             } catch { /* silent */ }
         }
     }

@@ -361,8 +361,9 @@ export default function Landing() {
                     whileInView="visible"
                     viewport={{ once: true }}
                     variants={staggerContainer}
+                    className="rg-3"
                     style={{
-                        display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 32,
+                        display: 'grid', gap: 32,
                     }}
                 >
                     {[

@@ -120,7 +120,7 @@ export default function Dashboard() {
             </div>
 
             {/* Stat Cards Row */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 24 }}>
+            <div className="rg-4" style={{ display: 'grid', gap: 16, marginBottom: 24 }}>
                 <StatCard
                     icon={Clock}
                     iconColor="#6366F1"
@@ -154,7 +154,7 @@ export default function Dashboard() {
             </div>
 
             {/* Main Content Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: '60% 1fr', gap: 20, marginBottom: 24 }}>
+            <div className="rg-main-side" style={{ display: 'grid', gap: 20, marginBottom: 24 }}>
                 <StudyHeatmap data={heatmapData} />
                 <TodaySchedule items={scheduleItems} />
             </div>

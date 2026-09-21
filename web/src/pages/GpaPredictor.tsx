@@ -323,7 +323,7 @@ export default function GpaPredictor() {
             </div>
 
             {/* GPA Overview Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 28 }}>
+            <div className="rg-3" style={{ display: 'grid', gap: 16, marginBottom: 28 }}>
                 <motion.div
                     className="surface-card"
                     initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
@@ -638,7 +638,7 @@ export default function GpaPredictor() {
                                 </select>
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                            <div className="rg-2" style={{ display: 'grid', gap: 12 }}>
                                 <div className="form-group">
                                     <label>Course Code</label>
                                     <input className="input" value={formCode} onChange={e => setFormCode(e.target.value)} placeholder="e.g. CS101" />
@@ -703,8 +703,8 @@ export default function GpaPredictor() {
                             </p>
 
                             {/* Header */}
-                            <div style={{
-                                display: 'grid', gridTemplateColumns: '1fr 80px 80px 40px', gap: 8,
+                            <div className="rg-table4" style={{
+                                display: 'grid', gap: 8,
                                 marginBottom: 8, padding: '0 4px',
                             }}>
                                 <span className="text-label" style={{ color: 'var(--color-text-muted)', fontSize: 11 }}>GRADE</span>
@@ -715,8 +715,8 @@ export default function GpaPredictor() {
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
                                 {editScale.map((entry, i) => (
-                                    <div key={i} style={{
-                                        display: 'grid', gridTemplateColumns: '1fr 80px 80px 40px', gap: 8,
+                                    <div key={i} className="rg-table4" style={{
+                                        display: 'grid', gap: 8,
                                         alignItems: 'center',
                                     }}>
                                         <input

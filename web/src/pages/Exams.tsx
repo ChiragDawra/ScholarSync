@@ -188,7 +188,7 @@ export default function Exams() {
             </div>
 
             {/* Stats Row */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 28 }}>
+            <div className="rg-3" style={{ display: 'grid', gap: 16, marginBottom: 28 }}>
                 <div className="surface-card" style={{ textAlign: 'center' }}>
                     <p className="text-label" style={{ color: 'var(--color-text-muted)', marginBottom: 4 }}>Upcoming</p>
                     <p className="text-stat-number" style={{ color: 'var(--color-info)', fontSize: 28 }}>{upcoming.length}</p>
@@ -365,7 +365,7 @@ export default function Exams() {
                                 </select>
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                            <div className="rg-2" style={{ display: 'grid', gap: 12 }}>
                                 <div className="form-group">
                                     <label>Exam Date</label>
                                     <DatePicker value={formDate} onChange={setFormDate} />

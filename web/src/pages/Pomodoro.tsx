@@ -169,7 +169,7 @@ export default function Pomodoro() {
                 </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 24, alignItems: 'start' }}>
+            <div className="rg-timer-side" style={{ display: 'grid', gap: 24, alignItems: 'start' }}>
                 {/* ─── Left: Timer ─── */}
                 <div>
                     {/* Subject tabs — always visible when idle */}

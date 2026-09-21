@@ -188,7 +188,7 @@ export default function Analytics() {
             </div>
 
             {/* Stat Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 28 }}>
+            <div className="rg-4" style={{ display: 'grid', gap: 16, marginBottom: 28 }}>
                 <StatCardSmall icon={Clock} iconColor="#6366F1" label="Study Hours" value={`${totalHours}h`} subtitle={`${sessions.length} sessions`} />
                 <StatCardSmall icon={Activity} iconColor="#EC4899" label="Avg Focus" value={sessions.length ? `${avgFocus}%` : '—'} subtitle="Across all sessions" />
                 <StatCardSmall icon={Flame} iconColor="#F97316" label="Current Streak" value={streak.current.toString()} subtitle={`Best: ${streak.longest}`} />
@@ -196,7 +196,7 @@ export default function Analytics() {
             </div>
 
             {/* Charts Row 1 */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+            <div className="rg-2" style={{ display: 'grid', gap: 20, marginBottom: 20 }}>
                 {/* Study Hours Bar Chart */}
                 <div className="surface-card" style={{ padding: '24px' }}>
                     <h3 className="text-heading-sm" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -253,7 +253,7 @@ export default function Analytics() {
             </div>
 
             {/* Charts Row 2 */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+            <div className="rg-2" style={{ display: 'grid', gap: 20, marginBottom: 20 }}>
                 {/* Subject Distribution */}
                 <div className="surface-card" style={{ padding: '24px' }}>
                     <h3 className="text-heading-sm" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -369,7 +369,7 @@ export default function Analytics() {
                 <h3 className="text-heading-sm" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
                     <Flame size={16} color="#F97316" /> Study Activity Summary
                 </h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
+                <div className="rg-4" style={{ display: 'grid', gap: 16 }}>
                     {(() => {
                         const activeDays = Object.keys(streak.heatmap).length
                         const totalHrs = Object.values(streak.heatmap).reduce((s, v) => s + v, 0).toFixed(1)

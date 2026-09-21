@@ -5,6 +5,7 @@ import { Plus, X, Target, Calendar, CheckCircle2, Sparkles, Trash2 } from 'lucid
 import { collection, addDoc, updateDoc, deleteDoc, doc, getDocs, query, orderBy, Timestamp } from 'firebase/firestore'
 import { db } from '@shared/api/firebase'
 import type { Goal } from '@shared/types'
+import { sanitizeString } from '@shared/utils/sanitize'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import { DatePicker } from '@/components/ui/DatePicker'
@@ -82,7 +83,7 @@ export default function Goals() {
         setSaving(true)
         try {
             const data = {
-                title: formTitle,
+                title: sanitizeString(formTitle, 300),
                 type: formType,
                 targetDate: Timestamp.fromDate(new Date(formTargetDate)),
                 progress: 0,
@@ -193,7 +194,7 @@ export default function Goals() {
             </div>
 
             {/* Stats */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 28 }}>
+            <div className="rg-3" style={{ display: 'grid', gap: 16, marginBottom: 28 }}>
                 <div className="surface-card" style={{ textAlign: 'center' }}>
                     <p className="text-label" style={{ color: 'var(--color-text-muted)', marginBottom: 4 }}>Active Goals</p>
                     <p className="text-stat-number" style={{ color: 'var(--color-info)', fontSize: 28 }}>{activeGoals.length}</p>
