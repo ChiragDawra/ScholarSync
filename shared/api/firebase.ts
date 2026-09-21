@@ -1,16 +1,28 @@
 import { initializeApp } from "firebase/app"
 import { getAuth, GoogleAuthProvider } from "firebase/auth"
-import { getFirestore } from "firebase/firestore"
+import {
+    getFirestore,
+    initializeFirestore,
+    persistentLocalCache,
+    persistentMultipleTabManager,
+} from "firebase/firestore"
 
 // Platform-aware env access: Vite uses import.meta.env, React Native uses process.env
 function getEnv(viteKey: string, expoKey: string): string {
-    // Try Vite env first (web)
+    // `import.meta.env` must appear verbatim — Vite's dev transform matches it
+    // textually, and `(import.meta as any)?.env` silently defeats that, leaving
+    // env undefined in dev. Kept inside try/catch because Metro/Hermes (Expo)
+    // can throw on `import.meta` outright.
     try {
-        const viteEnv = (import.meta as any)?.env?.[viteKey]
+        const viteEnv = (import.meta.env as any)?.[viteKey]
         if (viteEnv) return viteEnv
     } catch {}
-    // Fallback to process.env (React Native / Expo)
-    return (process.env as any)?.[expoKey] ?? ""
+    // Fallback to process.env (React Native / Expo). `process` is undeclared in
+    // browsers, so a bare reference throws rather than returning undefined.
+    if (typeof process !== "undefined" && process?.env) {
+        return (process.env as any)[expoKey] ?? ""
+    }
+    return ""
 }
 
 const firebaseConfig = {
@@ -25,5 +37,12 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig)
 
 export const auth = getAuth(app)
-export const db = getFirestore(app)
+
+// Installed as a PWA the app gets launched offline, so cached reads matter.
+// IndexedDB is web-only — React Native falls back to the default memory cache.
+export const db = typeof indexedDB !== "undefined"
+    ? initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    })
+    : getFirestore(app)
 export const googleProvider = new GoogleAuthProvider()
