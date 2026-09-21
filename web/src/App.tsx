@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AppLayout } from './components/layout/AppLayout'
+import { useIsMobile } from './hooks/useIsMobile'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Onboarding from './pages/Onboarding'
@@ -53,6 +54,28 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return <Navigate to="/" replace />
   if (needsOnboarding) return <Navigate to="/onboarding" replace />
   return <>{children}</>
+}
+
+function AppToaster() {
+  const isMobile = useIsMobile()
+  return (
+    <Toaster
+      position={isMobile ? 'top-center' : 'bottom-right'}
+      containerStyle={
+        isMobile
+          ? { top: 'calc(56px + env(safe-area-inset-top) + 8px)' }
+          : undefined
+      }
+      toastOptions={{
+        style: {
+          background: 'var(--color-bg-raised)',
+          color: 'var(--color-text-primary)',
+          border: '1px solid rgba(255,255,255,0.06)',
+          borderRadius: 'var(--radius-lg)',
+        },
+      }}
+    />
+  )
 }
 
 function AppRoutes() {
@@ -118,17 +141,7 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <AppRoutes />
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              style: {
-                background: 'var(--color-bg-raised)',
-                color: 'var(--color-text-primary)',
-                border: '1px solid rgba(255,255,255,0.06)',
-                borderRadius: 'var(--radius-lg)',
-              },
-            }}
-          />
+          <AppToaster />
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>
