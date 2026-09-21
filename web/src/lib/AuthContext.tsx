@@ -60,6 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     )
                     setProfile(profileDoc.exists() ? (profileDoc.data() as User) : null)
                 } catch (err) {
+                    // A denied read looks identical to "no profile yet" downstream,
+                    // which silently loops the user back into onboarding forever.
+                    if ((err as { code?: string })?.code === 'permission-denied') {
+                        toast.error('Firestore denied access. Check your security rules.', { id: 'fs-denied' })
+                    }
                     console.warn('Could not load profile:', err)
                     setProfile(null)
                 }

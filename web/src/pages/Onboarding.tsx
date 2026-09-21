@@ -4,6 +4,7 @@ import { useAuth } from '@/lib/AuthContext'
 import { DEFAULT_SUBJECT_COLORS } from '@shared/constants'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Sparkles, X, Plus, ChevronRight, ChevronLeft, Check } from 'lucide-react'
+import toast from 'react-hot-toast'
 import type { Subject } from '@shared/types'
 
 const STEPS = ['Profile', 'Subjects', 'Preferences']
@@ -57,7 +58,13 @@ export default function Onboarding() {
             })
             navigate('/dashboard')
         } catch (err) {
-            console.error('Failed to save profile:', err)
+            const code = (err as { code?: string })?.code
+            toast.error(
+                code === 'permission-denied'
+                    ? 'Server rejected the save. Your Firestore security rules are blocking writes.'
+                    : 'Could not save your profile. Check your connection and try again.'
+            )
+            console.error('Failed to save profile:', code, err)
         }
         setSaving(false)
     }
