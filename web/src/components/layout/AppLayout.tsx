@@ -2,6 +2,8 @@ import { Sidebar } from './Sidebar'
 import { MobileTopBar } from './MobileTopBar'
 import { MobileTabBar } from './MobileTabBar'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useReminders } from '@/hooks/useReminders'
+import { useAuth } from '@/lib/AuthContext'
 
 interface AppLayoutProps {
     children: React.ReactNode
@@ -9,6 +11,8 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
     const isMobile = useIsMobile()
+    const { user, profile } = useAuth()
+    useReminders(user?.uid, profile)
 
     if (isMobile) {
         return (

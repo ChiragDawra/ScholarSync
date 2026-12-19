@@ -10,5 +10,5 @@ export {
   analyzeAssignmentPriorities, generateMotivation,
   type StudyPlanBlock, type Insight, type CoachResponse, type EngineContext,
 } from './utils/studyEngine'
-export { askClaude, isClaudeAvailable } from './utils/claudeChat'
+export { askClaude } from './utils/claudeChat'
 export { auth, db, googleProvider } from './api/firebase'

@@ -1,10 +1,13 @@
 /**
  * Claude AI Chat Utility
- * Calls the Anthropic Messages API through the Vite dev proxy
- * to get intelligent responses for free-text study questions.
+ * Sends free-text study questions to our own /api/claude endpoint (a
+ * Vercel function in production, Vite middleware in dev). The endpoint
+ * checks the user's Firebase ID token and holds the Anthropic key, so the
+ * key never reaches the browser.
  */
 
 import type { Exam, Assignment, Session, Goal, Streak, Subject } from '@shared/types'
+import { auth } from '../api/firebase'
 
 interface ClaudeChatOptions {
     userMessage: string
@@ -82,41 +85,30 @@ RULES:
 }
 
 export async function askClaude(opts: ClaudeChatOptions): Promise<string> {
+    const user = auth.currentUser
+    if (!user) return ''
     const systemPrompt = buildSystemPrompt(opts)
 
     try {
+        const token = await user.getIdToken()
         const response = await fetch('/api/claude', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                model: 'claude-sonnet-4-20250514',
-                max_tokens: 1024,
-                system: systemPrompt,
-                messages: [{ role: 'user', content: opts.userMessage }],
-            }),
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ system: systemPrompt, message: opts.userMessage }),
         })
 
         if (!response.ok) {
-            const err = await response.text()
-            console.warn('Claude API error:', response.status, err)
+            console.warn('AI coach unavailable:', response.status)
             return ''
         }
 
         const data = await response.json()
-        const text = data?.content?.[0]?.text
-        return text || ''
+        return typeof data?.text === 'string' ? data.text : ''
     } catch (err) {
-        console.warn('Claude request failed:', err)
+        console.warn('AI coach request failed:', err)
         return ''
-    }
-}
-
-export function isClaudeAvailable(): boolean {
-    // The Vite dev proxy handles the API key — only works in dev mode.
-    // In production, /api/claude has no proxy and will 404.
-    try {
-        return typeof window !== 'undefined' && (import.meta as any)?.env?.DEV === true
-    } catch {
-        return false
     }
 }
