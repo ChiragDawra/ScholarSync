@@ -1,13 +1,38 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
+import { firebaseTokenVerifier, handleClaudeRequest, readConfig } from './server/claudeProxy'
+
+/** Serves POST /api/claude in dev with the same handler as the Vercel function. */
+function claudeDevApi(env: Record<string, string>): Plugin {
+  return {
+    name: 'scholarsync-claude-dev-api',
+    configureServer(server) {
+      const config = readConfig(env)
+      const verifyIdToken = firebaseTokenVerifier(config.firebaseProjectId)
+      server.middlewares.use('/api/claude', async (req, res) => {
+        const chunks: Buffer[] = []
+        for await (const chunk of req) chunks.push(chunk as Buffer)
+        const result = await handleClaudeRequest(
+          { method: req.method, authorization: req.headers.authorization, body: Buffer.concat(chunks).toString('utf8') },
+          config,
+          { verifyIdToken, fetch, now: Date.now },
+        )
+        res.statusCode = result.status
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify(result.body))
+      })
+    },
+  }
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     plugins: [
+      claudeDevApi(env),
       react(),
       tailwindcss(),
       VitePWA({
@@ -72,17 +97,6 @@ export default defineConfig(({ mode }) => {
     server: {
       fs: {
         allow: [path.resolve(__dirname, '.'), path.resolve(__dirname, '../shared')],
-      },
-      proxy: {
-        '/api/claude': {
-          target: 'https://api.anthropic.com',
-          changeOrigin: true,
-          rewrite: (p: string) => p.replace(/^\/api\/claude/, '/v1/messages'),
-          headers: {
-            'x-api-key': env.VITE_ANTHROPIC_API_KEY || '',
-            'anthropic-version': '2023-06-01',
-          },
-        },
       },
     },
     optimizeDeps: {

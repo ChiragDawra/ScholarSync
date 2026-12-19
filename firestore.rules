@@ -35,7 +35,9 @@ service cloud.firestore {
       // optional field must tolerate being absent from the merged result.
       match /profile/data {
         allow read: if isOwner(uid);
-        allow write: if isOwner(uid)
+        // Account deletion (Settings → Delete Account) removes the profile.
+        allow delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
           && isValidString(request.resource.data.name, 100)
           && (!('college' in request.resource.data)
               || isValidString(request.resource.data.college, 200))

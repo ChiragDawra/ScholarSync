@@ -26,7 +26,7 @@ Since this is a **static SPA** (Vite builds to `dist/`), you can deploy to any s
 | **Cloudflare Pages** | ✅ Unlimited | ✅ | ✅ Git push | Fastest CDN |
 
 > [!IMPORTANT]
-> The Vite dev server proxies `/api/claude` requests to the Anthropic API. **This proxy does NOT exist in production.** You'll need a serverless function or backend to handle Claude API calls in production — see [Section 5](#5-handle-the-anthropic-api-proxy-production).
+> The AI coach calls `/api/claude`, served by `web/api/claude.ts` on Vercel and by the Vite dev server locally. It needs `ANTHROPIC_API_KEY` set server-side — see [Section 5](#5-ai-coach-endpoint-apiclaude).
 
 ---
 
@@ -43,8 +43,8 @@ VITE_FIREBASE_STORAGE_BUCKET=scholarsync-55b0c.appspot.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=<your-sender-id>
 VITE_FIREBASE_APP_ID=<your-app-id>
 
-# Anthropic Claude API (only needed if using serverless proxy)
-VITE_ANTHROPIC_API_KEY=<your-anthropic-key>
+# Anthropic Claude API — server-side only, see section 5
+ANTHROPIC_API_KEY=<your-anthropic-key>
 ```
 
 > [!CAUTION]
@@ -188,42 +188,26 @@ firebase deploy --only firestore:rules
 
 ---
 
-## 5. Handle the Anthropic API Proxy (Production)
+## 5. AI Coach endpoint (`/api/claude`)
 
-The Vite dev config proxies `/api/claude` → `https://api.anthropic.com/v1/messages`. This **only works locally**. For production, you have three options:
+`web/api/claude.ts` is a Vercel serverless function, and the Vite dev server serves the same handler (`web/server/claudeProxy.ts`) at the same path, so dev and production behave alike. The endpoint:
 
-### Option 1: Vercel Serverless Function (Recommended with Vercel)
+- requires a valid Firebase ID token (`Authorization: Bearer …`, checked against Google's public keys for your project),
+- allows 30 requests per user per hour (per server instance),
+- accepts only `{ system, message }`; the model, token limit and API version are fixed on the server,
+- never returns upstream error bodies to the browser.
 
-Create `web/api/claude.ts`:
-```typescript
-export default async function handler(req: Request) {
-  const body = await req.json();
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': process.env.ANTHROPIC_API_KEY!, // non-VITE_ prefix = server-only
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify(body),
-  });
-  return new Response(response.body, {
-    status: response.status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
+Set these **server-side** variables (no `VITE_` prefix, so they never reach the browser bundle):
+
+```env
+ANTHROPIC_API_KEY=<your-anthropic-key>
+FIREBASE_PROJECT_ID=scholarsync-55b0c      # falls back to VITE_FIREBASE_PROJECT_ID
+ANTHROPIC_MODEL=claude-sonnet-5-5         # optional
 ```
 
-### Option 2: Firebase Cloud Function
+Locally, put them in `web/.env.local`. Without a key the endpoint answers 503 and the coach falls back to its built-in study engine.
 
-```bash
-firebase init functions
-```
-Then create a function that proxies to the Anthropic API and call it via its HTTPS endpoint.
-
-### Option 3: Netlify Function
-
-Create `web/netlify/functions/claude.ts` with similar proxy logic to Option 1.
+On Firebase Hosting, Netlify or Cloudflare, wrap `handleClaudeRequest` from `server/claudeProxy.ts` in that platform's function format.
 
 ---
 

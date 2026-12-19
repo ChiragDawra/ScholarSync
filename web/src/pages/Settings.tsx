@@ -6,6 +6,9 @@ import toast from 'react-hot-toast'
 import { sanitizeString } from '@shared/utils/sanitize'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '@shared/api/firebase'
+import { deleteAccount } from '@/lib/deleteAccount'
+import { notificationsSupported } from '@/hooks/useReminders'
+import { DEFAULT_STREAK_WARNING_MINUTES } from '@shared/utils/reminders'
 
 const SUBJECT_COLORS = ['#6366F1', '#A855F7', '#EC4899', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#F97316', '#14B8A6', '#8B5CF6']
 
@@ -26,6 +29,19 @@ export default function Settings() {
 
     // Sign out confirm
     const [showSignOutConfirm, setShowSignOutConfirm] = useState(false)
+
+    // Delete account confirm
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+    const [deleteText, setDeleteText] = useState('')
+    const [deleting, setDeleting] = useState(false)
+
+    // Browser notification permission
+    const [notifPermission, setNotifPermission] = useState<string>(
+        notificationsSupported() ? Notification.permission : 'unsupported',
+    )
+    const [streakMinutes, setStreakMinutes] = useState<number>(
+        profile?.notificationPreferences?.streakWarningMinutes ?? DEFAULT_STREAK_WARNING_MINUTES,
+    )
 
     // Notification prefs
     const [notifPrefs, setNotifPrefs] = useState({
@@ -98,6 +114,44 @@ export default function Settings() {
             toast.success('Preferences updated')
         } catch { toast.error('Failed to save') }
         finally { setSavingNotif(false) }
+    }
+
+    const requestBrowserNotifications = async () => {
+        if (!notificationsSupported()) return
+        const result = await Notification.requestPermission()
+        setNotifPermission(result)
+        if (result === 'granted') toast.success('Browser notifications are on')
+        else if (result === 'denied') toast.error('Notifications are blocked in your browser settings')
+    }
+
+    const saveStreakMinutes = async (minutes: number) => {
+        setStreakMinutes(minutes)
+        try {
+            await saveProfile({
+                notificationPreferences: { ...notifPrefs, streakWarningMinutes: minutes },
+            })
+            toast.success('Preferences updated')
+        } catch { toast.error('Failed to save') }
+    }
+
+    const handleDeleteAccount = async () => {
+        if (!user || deleteText !== 'DELETE') return
+        setDeleting(true)
+        try {
+            await deleteAccount(db, user)
+            toast.success('Your account and data were deleted')
+        } catch (err) {
+            const code = (err as { code?: string } | null)?.code
+            if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+                toast.error('Deletion cancelled: please confirm with Google to continue')
+            } else if (code === 'auth/user-mismatch') {
+                toast.error('Please confirm with the same Google account you signed in with')
+            } else {
+                toast.error('Could not delete your account. Nothing was removed if Google confirmation failed.')
+            }
+        } finally {
+            setDeleting(false)
+        }
     }
 
     const handleExportData = async () => {
@@ -274,7 +328,7 @@ export default function Settings() {
                         { key: 'streakWarning' as const, label: 'Streak Warning', desc: 'Remind me before my streak resets' },
                         { key: 'examAlerts' as const, label: 'Exam Alerts', desc: 'Notifications for upcoming exams' },
                         { key: 'assignmentAlerts' as const, label: 'Assignment Alerts', desc: 'Reminders for assignment deadlines' },
-                        { key: 'weeklySummary' as const, label: 'Weekly Summary', desc: 'Weekly progress digest' },
+                        { key: 'weeklySummary' as const, label: 'Weekly Summary', desc: 'Weekly progress digest (sent once background push is set up)' },
                     ]).map(item => (
                         <div key={item.key} style={{
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -313,6 +367,51 @@ export default function Settings() {
                             </button>
                         </div>
                     ))}
+                    <div style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+                        padding: '12px 16px', borderRadius: 'var(--radius-md)',
+                        background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)',
+                    }}>
+                        <div>
+                            <p className="text-body-md" style={{ fontWeight: 500 }}>Warn me before my streak resets</p>
+                            <p className="text-body-sm" style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>How long before your daily cutoff</p>
+                        </div>
+                        <select
+                            className="input"
+                            style={{ width: 'auto' }}
+                            value={streakMinutes}
+                            onChange={e => saveStreakMinutes(Number(e.target.value))}
+                            disabled={!notifPrefs.streakWarning}
+                        >
+                            <option value={30}>30 minutes</option>
+                            <option value={60}>1 hour</option>
+                            <option value={120}>2 hours</option>
+                            <option value={180}>3 hours</option>
+                        </select>
+                    </div>
+                    <div style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+                        padding: '12px 16px', borderRadius: 'var(--radius-md)',
+                        background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)',
+                    }}>
+                        <div>
+                            <p className="text-body-md" style={{ fontWeight: 500 }}>Browser notifications</p>
+                            <p className="text-body-sm" style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>
+                                Reminders show while ScholarSync is open in a tab: as a pop-up on the page, or as a system notification when the tab is in the background.
+                            </p>
+                        </div>
+                        {notifPermission === 'granted' ? (
+                            <span className="text-body-sm" style={{ color: '#10B981' }}>On</span>
+                        ) : notifPermission === 'unsupported' ? (
+                            <span className="text-body-sm" style={{ color: 'var(--color-text-muted)' }}>Not supported here</span>
+                        ) : notifPermission === 'denied' ? (
+                            <span className="text-body-sm" style={{ color: 'var(--color-text-muted)' }}>Blocked in browser settings</span>
+                        ) : (
+                            <button className="btn btn-outline btn-sm" onClick={requestBrowserNotifications}>
+                                <Bell size={14} /> Allow
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -326,7 +425,7 @@ export default function Settings() {
                     <button className="btn btn-outline" onClick={() => setShowSignOutConfirm(true)}>
                         <LogOut size={16} /> Sign Out
                     </button>
-                    <button className="btn btn-danger">
+                    <button className="btn btn-danger" onClick={() => { setDeleteText(''); setShowDeleteConfirm(true) }}>
                         <Trash2 size={16} /> Delete Account
                     </button>
                 </div>
@@ -493,6 +592,56 @@ export default function Settings() {
                                     style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                                 >
                                     <LogOut size={16} /> Sign Out
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* ─── Delete Account Confirmation ─── */}
+            <AnimatePresence>
+                {showDeleteConfirm && (
+                    <motion.div
+                        className="modal-overlay"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={() => !deleting && setShowDeleteConfirm(false)}
+                    >
+                        <motion.div
+                            className="modal-content"
+                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                            onClick={e => e.stopPropagation()}
+                            style={{ maxWidth: 420 }}
+                        >
+                            <h2 className="text-heading-lg" style={{ marginBottom: 8 }}>Delete your account?</h2>
+                            <p className="text-body-md" style={{ color: 'var(--color-text-secondary)', marginBottom: 16 }}>
+                                This permanently deletes your profile, exams, assignments, study sessions, goals, courses, chat history and streak, then removes your sign-in. It can't be undone. Export your data first if you want a copy.
+                            </p>
+                            <div className="form-group">
+                                <label>Type DELETE to confirm</label>
+                                <input
+                                    className="input"
+                                    value={deleteText}
+                                    onChange={e => setDeleteText(e.target.value)}
+                                    placeholder="DELETE"
+                                    disabled={deleting}
+                                />
+                            </div>
+                            <div style={{ display: 'flex', gap: 12 }}>
+                                <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setShowDeleteConfirm(false)} disabled={deleting}>
+                                    Cancel
+                                </button>
+                                <button
+                                    className="btn btn-danger"
+                                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                                    onClick={handleDeleteAccount}
+                                    disabled={deleteText !== 'DELETE' || deleting}
+                                >
+                                    <Trash2 size={16} /> {deleting ? 'Deleting…' : 'Delete forever'}
                                 </button>
                             </div>
                         </motion.div>
